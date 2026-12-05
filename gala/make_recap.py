@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """NVAA Holiday Gala recap (16:9, 1080p). Photos are read from PHOTOS and never stored in the repo.
 
-usage: python3 make_recap.py PHOTOS_DIR WORK_DIR MUSIC.mp3 [music_start_s]
+usage: python3 make_recap.py PHOTOS_DIR WORK_DIR MUSIC.mp3|none [music_start_s] [LOGO.png]
 """
 import os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 PH, WK, MUSIC = sys.argv[1], sys.argv[2], sys.argv[3]
 MSTART = float(sys.argv[4]) if len(sys.argv) > 4 else 0.0
+LOGO = sys.argv[5] if len(sys.argv) > 5 else None
 HERE = os.path.dirname(os.path.abspath(__file__))
 F = os.path.join(HERE, '..', 'bday', 'assets', 'fonts')
 W, H, FPS, XF = 1920, 1080, 30, 0.6
@@ -73,7 +74,14 @@ def end_layers():
     rule(d, W // 2, 560)
     tracked(d, (W // 2, 606), 'NVAA HOLIDAY GALA 2026', font(CINZEL, 46), IVORY, 12, 'm')
     d.text((W // 2, 712), 'A Night in Paris  ·  December 3, 2026', font=font(SERIF, 44), fill=(226, 220, 206), anchor='mm')
-    tracked(d, (W // 2, 820), 'TEAM CAPREIT', font(SANS, 26), GOLD, 10, 'm')
+    if LOGO:
+        lg = Image.open(LOGO).convert('RGBA'); lg.thumbnail((560, 190), Image.LANCZOS); lw, lh = lg.size
+        x, y = W // 2 - lw // 2, 800
+        if lg.getextrema()[3][0] > 250:                      # no transparency: sit it on a white plate
+            ImageDraw.Draw(b).rounded_rectangle([x - 36, y - 26, x + lw + 36, y + lh + 26], 18, fill=(255, 255, 255, 255))
+        b.alpha_composite(lg, (x, y))
+    else:
+        tracked(d, (W // 2, 820), 'TEAM CAPREIT', font(SANS, 26), GOLD, 10, 'm')
     b.save(f'{WK}/e_b.png')
 
 def caption(text, out):
@@ -149,16 +157,16 @@ title_layers(); end_layers()
 durs = []
 def add(d): durs.append(d); return len(durs) - 1
 shot_card(add(4.8), P('979ed0ef'), 4.8, f'{WK}/t_a.png', f'{WK}/t_b.png')
-shot_photo(add(4.0), P('979ed0ef'), 4.0, 'THE TABLE IS SET', focus=(0.5, 0.45))
-shot_split(add(4.4), P('ee2abe84'), 4.4, ['THE WESTIN', 'ALEXANDRIA'], 'Old Town', 'ALEXANDRIA, VIRGINIA', 800, focus=(0.5, 0.55))
-shot_photo(add(4.0), P('29f8f53c'), 4.0, 'TEAM CAPREIT', focus=(0.5, 0.5), gamma=1.08)
-shot_photo(add(3.6), P('1b35e29f'), 3.6, None, focus=(0.55, 0.5), pull=True, gamma=1.08)
-shot_photo(add(4.0), P('1d2b6314'), 4.0, 'GOOD COMPANY', focus=(0.5, 0.48), gamma=1.08)
-shot_photo(add(3.8), P('bbdfab40'), 3.8, None, focus=(0.5, 0.5), pull=True, gamma=1.08)
-shot_split(add(4.4), P('88785633'), 4.4, ['THE', 'PROGRAM'], 'Hosted by NVAA', 'NORTHERN VIRGINIA APARTMENT ASSOCIATION', 760, gamma=1.03, focus=(0.5, 0.4), x1=1150)
-shot_photo(add(3.6), P('459bd44e'), 3.6, 'ON THE DANCE FLOOR', focus=(0.5, 0.5), gamma=1.12, crop=(130, 330, 1900, 1326))
-shot_photo(add(5.2), P('16ac6dc9'), 5.2, 'ONE TEAM  ·  ONE NIGHT IN PARIS', focus=(0.44, 0.55), amp=0.09, gamma=1.12)
-shot_card(add(5.2), P('16ac6dc9'), 5.2, f'{WK}/e_a.png', f'{WK}/e_b.png', fade_out=True)
+shot_photo(add(4.0), P('979ed0ef'), 4.0, focus=(0.5, 0.45))
+shot_photo(add(3.8), P('ee2abe84'), 3.8, focus=(0.5, 0.5), pull=True, crop=(0, 600, 1450, 1416))
+shot_photo(add(4.0), P('29f8f53c'), 4.0, focus=(0.5, 0.5), gamma=1.08)
+shot_photo(add(3.6), P('1b35e29f'), 3.6, focus=(0.55, 0.5), pull=True, gamma=1.08)
+shot_photo(add(4.0), P('1d2b6314'), 4.0, focus=(0.5, 0.48), gamma=1.08)
+shot_photo(add(3.8), P('bbdfab40'), 3.8, focus=(0.5, 0.5), pull=True, gamma=1.08)
+shot_photo(add(3.8), P('88785633'), 3.8, focus=(0.45, 0.45), gamma=1.03, crop=(0, 900, 1450, 1716))
+shot_photo(add(3.6), P('459bd44e'), 3.6, focus=(0.5, 0.5), gamma=1.12, crop=(130, 330, 1900, 1326))
+shot_photo(add(5.2), P('16ac6dc9'), 5.2, focus=(0.44, 0.55), amp=0.09, gamma=1.12)
+shot_card(add(5.6), P('16ac6dc9'), 5.6, f'{WK}/e_a.png', f'{WK}/e_b.png', fade_out=True)
 
 # ---------- crossfades ----------
 cmd = ['ffmpeg', '-y', '-v', 'error']
@@ -171,12 +179,17 @@ total = sum(durs) - XF * (len(durs) - 1)
 run(cmd + ['-filter_complex', fc.rstrip(';'), '-map', prev, '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-pix_fmt', 'yuv420p',
            '-r', str(FPS), f'{WK}/picture.mp4'])
 
-# ---------- music ----------
-mdur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', MUSIC], capture_output=True, text=True).stdout)
-# a track that ends on its own inside the film keeps its ending; a longer one fades out under the end card
-tail = "apad" if mdur - MSTART <= total + 0.5 else f"afade=t=out:st={total - 3.2:.2f}:d=3.2"
-af = (f"[1:a]atrim=start={MSTART}:end={MSTART + total + 0.2:.2f},asetpts=PTS-STARTPTS,afade=t=in:d=0.3,"
-      f"loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000,{tail},atrim=end={total:.2f}[a]")
-run(['ffmpeg', '-y', '-v', 'error', '-i', f'{WK}/picture.mp4', '-i', MUSIC, '-filter_complex', af, '-map', '0:v', '-map', '[a]',
-     '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', f'{WK}/NVAA_Gala_Recap_1080p.mp4'])
+# ---------- sound: silent track, or music if a file is given ----------
+OUT = f'{WK}/NVAA_Gala_Recap_1080p.mp4'
+if MUSIC.lower() == 'none':
+    run(['ffmpeg', '-y', '-v', 'error', '-i', f'{WK}/picture.mp4', '-f', 'lavfi', '-t', f'{total:.2f}', '-i', 'anullsrc=r=48000:cl=stereo',
+         '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '96k', '-shortest', '-movflags', '+faststart', OUT])
+else:
+    mdur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', MUSIC], capture_output=True, text=True).stdout)
+    # a track that ends on its own inside the film keeps its ending; a longer one fades out under the end card
+    tail = "apad" if mdur - MSTART <= total + 0.5 else f"afade=t=out:st={total - 3.2:.2f}:d=3.2"
+    af = (f"[1:a]atrim=start={MSTART}:end={MSTART + total + 0.2:.2f},asetpts=PTS-STARTPTS,afade=t=in:d=0.3,"
+          f"loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000,{tail},atrim=end={total:.2f}[a]")
+    run(['ffmpeg', '-y', '-v', 'error', '-i', f'{WK}/picture.mp4', '-i', MUSIC, '-filter_complex', af, '-map', '0:v', '-map', '[a]',
+         '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', OUT])
 print('done', round(total, 2), 's')
