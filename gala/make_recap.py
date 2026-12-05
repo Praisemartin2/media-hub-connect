@@ -36,10 +36,10 @@ def tracked(d, xy, text, f, fill, track=0, anchor='l'):
 
 def photo(name): return ImageOps.exif_transpose(Image.open(os.path.join(PH, name))).convert('RGB')
 
-def backdrop(name, out):
+def backdrop(name, out, wash=0.72):
     # blurred, navy-washed photo behind the title and end cards
     im = ImageOps.fit(photo(name), (W, H)).filter(ImageFilter.GaussianBlur(14))
-    im = Image.blend(im, Image.new('RGB', (W, H), NAVY), 0.72); im.save(out, quality=95)
+    im = Image.blend(im, Image.new('RGB', (W, H), NAVY), wash); im.save(out, quality=95)
 
 def rule(d, cx, y, half=170):
     d.line([(cx - half, y), (cx - 14, y)], fill=GOLD, width=2); d.line([(cx + 14, y), (cx + half, y)], fill=GOLD, width=2)
@@ -74,15 +74,14 @@ def end_layers():
     rule(d, W // 2, 560)
     tracked(d, (W // 2, 606), 'NVAA HOLIDAY GALA 2026', font(CINZEL, 46), IVORY, 12, 'm')
     d.text((W // 2, 712), 'One Night in Paris  ·  December 3, 2026', font=font(SERIF, 44), fill=(226, 220, 206), anchor='mm')
-    if LOGO:
-        lg = Image.open(LOGO).convert('RGBA'); lg.thumbnail((560, 190), Image.LANCZOS); lw, lh = lg.size
-        x, y = W // 2 - lw // 2, 800
-        if lg.getextrema()[3][0] > 250:                      # no transparency: sit it on a white plate
-            ImageDraw.Draw(b).rounded_rectangle([x - 36, y - 26, x + lw + 36, y + lh + 26], 18, fill=(255, 255, 255, 255))
-        b.alpha_composite(lg, (x, y))
-    else:
-        tracked(d, (W // 2, 820), 'TEAM CAPREIT', font(SANS, 26), GOLD, 10, 'm')
+    if not LOGO: tracked(d, (W // 2, 820), 'TEAM CAPREIT', font(SANS, 26), GOLD, 10, 'm')
     b.save(f'{WK}/e_b.png')
+
+def logo_layers():
+    # closing logo card: the logo alone, centred (it is drawn for dark backgrounds)
+    lg = Image.open(LOGO).convert('RGBA'); lg = lg.crop(lg.getbbox()); lg.thumbnail((880, 440), Image.LANCZOS)
+    a = layer(); a.alpha_composite(lg, (W // 2 - lg.size[0] // 2, H // 2 - lg.size[1] // 2)); a.save(f'{WK}/l_a.png')
+    layer().save(f'{WK}/l_b.png')
 
 def caption(text, out):
     im = layer(); d = ImageDraw.Draw(im)
@@ -144,10 +143,10 @@ def shot_split(i, name, dur, head, sub, small, crop_y0, gamma=1.0, focus=(0.5, 0
          '-loop', '1', '-framerate', str(FPS), '-t', f'{dur}', '-i', f'{WK}/pant_{i:02d}.png',
          '-filter_complex', fc, '-map', '[v]', '-t', f'{dur}'] + ENC + [f'{WK}/s{i:02d}.mp4'])
 
-def shot_card(i, bg_name, dur, la, lb, fade_out=False):
-    bg = f'{WK}/bg_{i:02d}.jpg'; backdrop(bg_name, bg); n = int(dur * FPS)
+def shot_card(i, bg_name, dur, la, lb, fade_out=False, wash=0.72, first=True):
+    bg = f'{WK}/bg_{i:02d}.jpg'; backdrop(bg_name, bg, wash); n = int(dur * FPS)
     fc = (f"[0:v]scale=2880:1620,{zoom(n, amp=0.05)}[b];[1:v]{fadea(0.5, 0.9)}[a];[2:v]{fadea(1.4, 0.8)}[c];"
-          f"[b][a]overlay=0:0[x];[x][c]overlay=0:0" + (f",fade=t=out:st={dur-1.3:.2f}:d=1.3" if fade_out else ",fade=t=in:st=0:d=0.7") + "[v]")
+          f"[b][a]overlay=0:0[x];[x][c]overlay=0:0" + (f",fade=t=out:st={dur-1.3:.2f}:d=1.3" if fade_out else (",fade=t=in:st=0:d=0.7" if first else "")) + "[v]")
     run(['ffmpeg', '-y', '-v', 'error', '-loop', '1', '-framerate', str(FPS), '-t', f'{dur}', '-i', bg,
          '-loop', '1', '-framerate', str(FPS), '-t', f'{dur}', '-i', la, '-loop', '1', '-framerate', str(FPS), '-t', f'{dur}', '-i', lb,
          '-filter_complex', fc, '-map', '[v]', '-t', f'{dur}'] + ENC + [f'{WK}/s{i:02d}.mp4'])
@@ -166,7 +165,12 @@ shot_photo(add(3.8), P('bbdfab40'), 3.8, focus=(0.5, 0.5), pull=True, gamma=1.08
 shot_photo(add(3.8), P('88785633'), 3.8, focus=(0.45, 0.45), gamma=1.03, crop=(0, 900, 1450, 1716))
 shot_photo(add(3.6), P('459bd44e'), 3.6, focus=(0.5, 0.5), gamma=1.12, crop=(130, 330, 1900, 1326))
 shot_photo(add(5.2), P('16ac6dc9'), 5.2, focus=(0.44, 0.55), amp=0.09, gamma=1.12)
-shot_card(add(5.6), P('16ac6dc9'), 5.6, f'{WK}/e_a.png', f'{WK}/e_b.png', fade_out=True)
+if LOGO:
+    logo_layers()
+    shot_card(add(4.6), P('16ac6dc9'), 4.6, f'{WK}/e_a.png', f'{WK}/e_b.png', first=False)
+    shot_card(add(4.6), P('16ac6dc9'), 4.6, f'{WK}/l_a.png', f'{WK}/l_b.png', fade_out=True, wash=0.9)
+else:
+    shot_card(add(5.6), P('16ac6dc9'), 5.6, f'{WK}/e_a.png', f'{WK}/e_b.png', fade_out=True)
 
 # ---------- crossfades ----------
 cmd = ['ffmpeg', '-y', '-v', 'error']
