@@ -50,7 +50,7 @@ def layer(): return Image.new('RGBA', (W, H), (0, 0, 0, 0))
 # ---------- text layers ----------
 def title_layers():
     a = layer(); d = ImageDraw.Draw(a)
-    d.text((W // 2, 430), 'A Night in Paris', font=font(SCRIPT, 190), fill=GOLD, anchor='mm')
+    d.text((W // 2, 430), 'One Night in Paris', font=font(SCRIPT, 176), fill=GOLD, anchor='mm')
     a.save(f'{WK}/t_a.png')
     b = layer(); d = ImageDraw.Draw(b)
     tracked(d, (W // 2, 232), 'NVAA 2026 HOLIDAY GALA', font(CINZEL, 44), IVORY, 14, 'm')
@@ -73,7 +73,7 @@ def end_layers():
     b = layer(); d = ImageDraw.Draw(b)
     rule(d, W // 2, 560)
     tracked(d, (W // 2, 606), 'NVAA HOLIDAY GALA 2026', font(CINZEL, 46), IVORY, 12, 'm')
-    d.text((W // 2, 712), 'A Night in Paris  ·  December 3, 2026', font=font(SERIF, 44), fill=(226, 220, 206), anchor='mm')
+    d.text((W // 2, 712), 'One Night in Paris  ·  December 3, 2026', font=font(SERIF, 44), fill=(226, 220, 206), anchor='mm')
     if LOGO:
         lg = Image.open(LOGO).convert('RGBA'); lg.thumbnail((560, 190), Image.LANCZOS); lw, lh = lg.size
         x, y = W // 2 - lw // 2, 800
