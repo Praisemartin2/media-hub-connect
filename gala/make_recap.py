@@ -158,6 +158,7 @@ def add(d): durs.append(d); return len(durs) - 1
 shot_card(add(4.8), P('979ed0ef'), 4.8, f'{WK}/t_a.png', f'{WK}/t_b.png')
 shot_photo(add(4.0), P('979ed0ef'), 4.0, focus=(0.5, 0.45))
 shot_photo(add(3.8), P('ee2abe84'), 3.8, focus=(0.5, 0.5), pull=True, crop=(0, 600, 1450, 1416))
+shot_photo(add(3.8), P('5dceca6a'), 3.8, focus=(0.5, 0.42), gamma=1.06, crop=(0, 800, 1450, 1616))
 shot_photo(add(4.0), P('29f8f53c'), 4.0, focus=(0.5, 0.5), gamma=1.08)
 shot_photo(add(3.6), P('1b35e29f'), 3.6, focus=(0.55, 0.5), pull=True, gamma=1.08)
 shot_photo(add(4.0), P('1d2b6314'), 4.0, focus=(0.5, 0.48), gamma=1.08)
