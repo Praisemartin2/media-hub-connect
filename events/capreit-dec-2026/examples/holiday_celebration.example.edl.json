@@ -1,0 +1,25 @@
+{
+ "_note": "Shape of a lively 1:30 celebration edit. File names are placeholders. Mix wide and close, people and details, warm and cool light; build to the party peak; use slow motion and speed ramps on the big moments (a bowling release, the strike reaction, a laugh, a cheer).",
+ "out": "CAPREIT_Holiday_Celebration_Highlight",
+ "source_dir": "C:/Users/YOU/Desktop/CAPREIT/HOLIDAY CELEBRATION 2026",
+ "duration": 90,
+ "look": "warm",
+ "punch": 0.45,
+ "music": "C:/Users/YOU/Desktop/CAPREIT/music/Track_Name.mp3",
+ "music_start_s": 0.0,
+ "logo": "C:/Users/YOU/Desktop/CAPREIT/capreit_logo.png",
+ "title": {"text": "Holiday Celebration", "sub": "December 2026", "shot": 1, "at": 0.3, "hold": 2.6},
+ "endcard": {"style": "blur", "text": "Holiday Celebration 2026", "sub": "Thank you, team"},
+ "shots": [
+  {"src": "MVI_0010.MP4", "in": 2.0, "dur": 1.5, "move": "push", "_section": "open: lights and decor, shallow focus"},
+  {"src": "IMG_0201.JPG", "dur": 2.6, "move": "push"},
+  {"src": "MVI_0012.MP4", "in": 4.0, "dur": 1.2, "transition_in": "blur", "_section": "arrivals and smiles"},
+  {"src": "MVI_0015.MP4", "in": 1.5, "dur": 1.0},
+  {"src": "MVI_0021.MP4", "in": 3.0, "dur": 2.6, "speed": "ramp_dip", "transition_in": "whip", "_section": "bowling: ramp into the release"},
+  {"src": "MVI_0022.MP4", "in": 0.5, "dur": 0.8, "pulse": true, "_section": "strike reaction, on the beat"},
+  {"src": "MVI_0024.MP4", "in": 7.0, "dur": 0.8, "pulse": true},
+  {"src": "MVI_0030.MP4", "in": 2.0, "dur": 1.0, "transition_in": "zoom", "_section": "games and laughter"},
+  {"src": "MVI_0031.MP4", "in": 5.5, "dur": 2.2, "speed": 0.5, "_section": "a big laugh in slow motion"},
+  {"src": "MVI_0040.MP4", "in": 3.0, "dur": 3.0, "speed": "ramp_out", "end_track_s": 84.0, "_section": "group moment, lands on a musical hit"}
+ ]
+}

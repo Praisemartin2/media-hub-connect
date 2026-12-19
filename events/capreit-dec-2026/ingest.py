@@ -5,7 +5,8 @@ usage: python ingest.py "EVENT_FOLDER" [--whisper] [--fast]
 
 Writes EVENT_FOLDER/_analysis/:
   inventory.csv      every file: kind, size, fps, duration, codec, bitrate, time taken, quality flags
-  seconds.csv        every second of every clip: sharpness, camera motion, exposure, faces, smiles, loudness
+  seconds.csv        every second of every clip: sharpness, camera motion, action, exposure, faces, smiles,
+                     blurred-background (bokeh) and colourfulness scores, loudness
   shotlog.csv        every shot (split at camera cuts): in/out, scores, auto rating, empty tags/rating for review
   photos.csv         every photo: sharpness, exposure, faces, smiles, near-duplicate group
   sheets/<clip>_N.jpg  one labelled frame per second (60 per sheet) for visual review
@@ -38,6 +39,20 @@ def faces_smiles(gray):
     return len(fs), round(big, 3), smiles, cx, cy
 
 
+def bokeh_score(gray):
+    """Subject isolation: how much sharper the sharpest parts are than the rest. Shallow focus with a blurred
+    background scores high (about 6+); everything-in-focus scenes score about 2-3."""
+    h, w = gray.shape; g = cv2.GaussianBlur(gray, (3, 3), 0); lap = cv2.Laplacian(g, cv2.CV_32F)
+    v = [lap[y * h // 6:(y + 1) * h // 6, x * w // 8:(x + 1) * w // 8].var() for y in range(6) for x in range(8)]
+    return float(np.percentile(v, 90) / max(np.median(v), 1.0))
+
+
+def colourfulness(rgb):
+    """Hasler-Suesstrunk colourfulness: about 15 dull, 35 colourful, 60+ vivid coloured lighting."""
+    f = rgb.astype(np.float32); rg = f[..., 0] - f[..., 1]; yb = 0.5 * (f[..., 0] + f[..., 1]) - f[..., 2]
+    return float(np.hypot(rg.std(), yb.std()) + 0.3 * np.hypot(rg.mean(), yb.mean()))
+
+
 def frame_stats(rgb):
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     sharp = cv2.Laplacian(gray, cv2.CV_64F).var()
@@ -45,7 +60,8 @@ def frame_stats(rgb):
     n, big, sm, cx, cy = faces_smiles(gray)
     return gray, {'sharp': round(float(sharp), 1), 'expo': round(float(mean), 3), 'hi': round(float(clip_hi), 3),
                   'lo': round(float(clip_lo), 3), 'faces': n, 'face_w': big, 'smiles': sm,
-                  'face_x': None if cx is None else round(cx, 3), 'face_y': None if cy is None else round(cy, 3)}
+                  'face_x': None if cx is None else round(cx, 3), 'face_y': None if cy is None else round(cy, 3),
+                  'bokeh': round(bokeh_score(gray), 1), 'colour': round(colourfulness(rgb), 1)}
 
 
 def read_frames(path, fps, width):
@@ -144,18 +160,24 @@ def main():
             fr = read_frames(p, 1, 960)                      # 1 frame per second for scoring and sheets
             mo = read_frames(p, 4, 160)                      # 4 per second, small, for camera motion
             db, loud = audio_db(p, info['dur']) if info['audio'] else ([-90.0] * len(fr), set())
-            motion = []
+            motion, action = [], []
             g = [cv2.cvtColor(f, cv2.COLOR_RGB2GRAY).astype(np.float32) for f in mo]
             for s in range(len(fr)):
                 seg = g[s * 4:(s + 1) * 4 + 1]
                 if len(seg) < 2:
-                    motion.append(0.0); continue
+                    motion.append(0.0); action.append(0.0); continue
                 sh = [cv2.phaseCorrelate(seg[i], seg[i + 1])[0] for i in range(len(seg) - 1)]
                 motion.append(round(float(np.mean([math.hypot(*v) for v in sh])), 2))
+                # action: what still changes once the camera's own movement is taken out (people moving)
+                ch = []
+                for i, (dx, dy) in enumerate(sh):
+                    al = cv2.warpAffine(seg[i + 1], np.float32([[1, 0, -dx], [0, 1, -dy]]), seg[i].shape[::-1], borderMode=cv2.BORDER_REPLICATE)
+                    ch.append(float(np.abs(al - seg[i])[6:-6, 6:-6].mean()))
+                action.append(round(float(np.mean(ch)), 1))
             per = []
             for s, f in enumerate(fr):
                 _, st = frame_stats(f)
-                st.update({'file': rel, 'sec': s, 'motion_px': motion[s] if s < len(motion) else 0,
+                st.update({'file': rel, 'sec': s, 'motion_px': motion[s] if s < len(motion) else 0, 'action': action[s] if s < len(action) else 0,
                            'db': db[s] if s < len(db) else -90, 'loud': int(s in loud)})
                 per.append(st)
             secs_rows += per
@@ -166,13 +188,17 @@ def main():
                 sharp = np.median([r['sharp'] for r in rows]); mot = np.median([r['motion_px'] for r in rows])
                 fac = max(r['faces'] for r in rows); sm = sum(r['smiles'] for r in rows)
                 expo = np.mean([r['expo'] for r in rows]); ld = sum(r['loud'] for r in rows)
+                bok = np.median([r['bokeh'] for r in rows]); col = np.median([r['colour'] for r in rows]); act = np.mean([r['action'] for r in rows])
+                steady = [r['sec'] for r in rows if r['motion_px'] <= np.percentile([q['motion_px'] for q in rows], 30)]
                 # auto rating 1-5: sharp, steady, well exposed; people and smiles and loud reactions count up
                 score = (min(sharp, 400) / 400) * 1.6 + (1 - min(mot, 8) / 8) * 1.0 + (1 - min(abs(expo - 0.45), 0.35) / 0.35) * 0.6 \
                     + min(fac, 4) * 0.25 + min(sm, 4) * 0.3 + min(ld, 3) * 0.2
                 shots.append({'file': rel, 'shot': i + 1, 'in': round(s0, 2), 'out': round(s1, 2), 'len': round(s1 - s0, 2),
                               'fps': info['fps'], 'orient': inv[-1]['orient'], 'sharp': round(float(sharp), 1),
                               'motion_px': round(float(mot), 2), 'expo': round(float(expo), 3), 'faces_max': fac,
-                              'smiles': sm, 'loud_secs': ld, 'auto_rating': max(1, min(5, round(score))),
+                              'smiles': sm, 'loud_secs': ld, 'bokeh': round(float(bok), 1), 'colour': round(float(col), 1),
+                              'action': round(float(act), 1), 'steadiest_sec': steady[0] if steady else '',
+                              'auto_rating': max(1, min(5, round(score))),
                               'slowmo_ok': int(info['fps'] >= 50), 'tags': '', 'rating': '', 'note': ''})
             step = max(1, len(fr) // 600)                    # cap very long clips at ~600 tiles
             idx = list(range(0, len(fr), step))
@@ -239,6 +265,14 @@ def main():
                 f'{hi} in 4K; {sum(1 for r in vids if r["fps"] >= 50)} at 50 fps or more (slow-motion ready)\n'
                 f'- {len(photos)} photos in {grp} distinct moments\n- {len(shots)} shots logged\n'
                 f'- Master resolution: {"4K" if vids and hi / len(vids) >= 0.5 else "1080p"}\n')
+        def top(key, title, n=12, minv=None):
+            rows = sorted((r for r in shots if minv is None or r[key] >= minv), key=lambda r: -r[key])[:n]
+            if rows:
+                f.write(f'\n## {title}\n' + ''.join(f'- {r["file"]} {r["in"]}-{r["out"]}s  {key} {r[key]}  (steadiest second: {r["steadiest_sec"]})\n' for r in rows))
+        top('bokeh', 'Blurred backgrounds (shallow focus): the subject stands out', minv=4.0)
+        top('colour', 'Most colourful lighting')
+        top('action', 'Most action (people moving: games, bowling, dancing)')
+        top('smiles', 'Most smiles', minv=1)
         if bad:
             f.write('\n## Check these: they look like compressed copies\nLow resolution or bitrate, or a messaging-app name. Replace them with the originals if you can:\n')
             f.writelines(f'- {b}\n' for b in bad)

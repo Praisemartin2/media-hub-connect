@@ -30,7 +30,15 @@ def main():
             m = importlib.import_module(mod); v = getattr(m, '__version__', '')
             if mod == 'cv2':
                 has = Path(m.data.haarcascades, 'haarcascade_frontalface_default.xml').exists() if hasattr(m, 'data') else False
-                line(has and int(v.split('.')[0]) < 5, f'opencv {v} with face cascades', 'python -m pip install "opencv-python<5"'); continue
+                line(has and int(v.split('.')[0]) < 5, f'opencv {v} with face cascades', 'python -m pip install "opencv-python<5"')
+                line(hasattr(m, 'DISOpticalFlow_create'), 'opencv optical flow (smooth slow motion)', 'python -m pip install --upgrade "opencv-python<5"'); continue
+            if mod == 'scipy':
+                try:
+                    from scipy.optimize import linprog  # noqa: F401  (the stabiliser's camera-path solver)
+                    line(True, f'scipy {v} with the path solver')
+                except Exception:
+                    line(False, 'scipy.optimize', 'python -m pip install --upgrade scipy')
+                continue
             line(True, f'{mod} {v}')
         except Exception:
             line(False, mod, f'python -m pip install {pipname}')
@@ -46,9 +54,9 @@ def main():
         filt = subprocess.run([ff, '-hide_banner', '-filters'], capture_output=True, text=True).stdout
         enc = subprocess.run([ff, '-hide_banner', '-encoders'], capture_output=True, text=True).stdout
         for f, why in [('xfade', 'transitions'), ('loudnorm', 'loudness'), ('ebur128', 'loudness QA'), ('freezedetect', 'QA'),
-                       ('showwavespic', 'QA waveform'), ('framerate', 'smooth slow motion'), ('hqdn3d', 'denoise')]:
+                       ('showwavespic', 'QA waveform'), ('hqdn3d', 'denoise')]:
             line(f' {f} ' in filt, f'filter {f} ({why})', 'install the full build: winget install Gyan.FFmpeg')
-        for f, why in [('vidstabdetect', 'stabilising handheld clips'), ('zscale', 'iPhone HDR clips')]:
+        for f, why in [('zscale', 'iPhone HDR clips')]:
             line(f' {f} ' in filt, f'filter {f} ({why})', 'optional: the full build has it (winget install Gyan.FFmpeg); without it that step is skipped')
         for e in ('libx264', 'aac'):
             line(f' {e} ' in enc, f'encoder {e}', 'install the full build: winget install Gyan.FFmpeg')

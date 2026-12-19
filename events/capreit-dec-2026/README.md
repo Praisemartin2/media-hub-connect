@@ -15,21 +15,24 @@ Everything runs on the PC that has the original files. **Originals are never mod
 | Tool | What it does |
 |---|---|
 | `check_setup.py` | Checks Python, the packages, ffmpeg, the fonts, the logo and the event folders. It says exactly what to fix. |
-| `ingest.py` | Logs every clip and photo:<ul><li>inventory and a flag on compressed copies;</li><li>per-second scores for sharpness, camera shake, exposure, faces, smiles and loud moments;</li><li>shots split at camera cuts, with an auto rating;</li><li>contact sheets at one frame per second;</li><li>photo burst groups;</li><li>optional speech transcripts.</li></ul> |
+| `ingest.py` | Logs every clip and photo:<ul><li>inventory and a flag on compressed copies;</li><li>per-second scores for sharpness, camera shake, action (people moving), exposure, faces, smiles, blurred background (bokeh), colourfulness and loud moments;</li><li>`summary.md` lists the best shots for blurred backgrounds, colourful lighting, action and smiles, each with its steadiest second;</li><li>shots split at camera cuts, with an auto rating;</li><li>contact sheets at one frame per second;</li><li>photo burst groups;</li><li>optional speech transcripts.</li></ul> |
 | `reference_style.py` | Measures the reference videos (cuts per minute, pacing curve, transitions, colour, music tempo, cuts on the beat) and writes target numbers. |
 | `render_event.py` | Renders a highlight from an edit list (JSON), described in full below. |
+| `motion.py` | The stabiliser, the optical-flow slow motion and the speed ramps (used by `render_event.py`). |
 | `gallery.py` | Builds the gallery, described in full below. |
 
 **What `render_event.py` does, per shot and for the whole edit:**
-- **Camera moves:** push, pull and pan, steered by faces.
+- **Stabilisation, on by default:** every handheld clip is measured and, if it shakes, put on a new, smooth camera path: still like a tripod where the crop allows, otherwise steady glides like a gimbal. This is the L1-optimal path method used by YouTube's stabiliser, with a crop of up to 15% that adapts to the shake. It is folded into the same single warp as the camera move, so the picture is resampled only once.
+- **Camera moves:** push, pull and pan, steered by faces. An optional small push on the beat (`pulse`).
 - **Vertical clips in 16:9:** shown sharp over a soft, blurred backdrop.
-- **Fixes:** stabilises handheld clips and tone-maps iPhone HDR.
-- **Colour:** per-shot exposure and white-balance match, then one subtle look per event.
-- **Speed:** slow motion from 60 or 120 fps clips.
-- **Transitions:** dissolve, dip, flash and whip.
+- **Fixes:** tone-maps iPhone HDR and denoises dark clips.
+- **Colour:** per-shot exposure and white-balance match, then one subtle look per event. `punch` adds clarity, vibrance that spares skin, and stronger warm/cool colour contrast.
+- **Speed:** slow motion and speed ramps (normal → slow → normal). Frames that fall between two real frames are built from optical flow, so even 24/30 fps clips slow down smoothly instead of stuttering. 60/120 fps clips are still the best source.
+- **Transitions:** dissolve, dip, flash, plus three with motion on both sides of the cut: whip (a fast blurred pan), zoom (a punch-in) and blur.
+- **Branding:** a small one-colour logo above the opening title, and a logo end card: navy, or the last shot blurred behind the logo.
 - **Timing:** cuts snap to the music's beats.
 - **Sound:** natural-sound soundbites with the music ducked underneath; mixed to −14 LUFS with true peak at or below −1 dBTP.
-- **Checks and extras:** a QA report, plus an FCPXML timeline.
+- **Checks and extras:** a QA report, plus an FCPXML timeline. The report also covers pacing per quarter, repeated moments (a hard check), look-alike shots, slow-motion share and how much shake was removed.
 
 **What `gallery.py` does:**
 - **Cull:** keeps the best frame of each burst and sets aside badly blurred shots, into a folder you can rescue them from.
@@ -133,12 +136,13 @@ Everything runs on the PC that has the original files. **Originals are never mod
 ## 3. Creative brief
 
 **Shared principles for both edits:**
-- **Restraint:** professional, modern and cinematic, with no excessive graphics. The only graphics are a small title at the open and a CAPREIT end card.
+- **Restraint:** professional, modern and cinematic, with no excessive graphics. The only graphics are a small title with the logo at the open and a logo end card. The title text doesn't repeat the company name: the logo carries it.
+- **Energy:** corporate, but lively. Vary every few shots: wide / close, people / detail, warm / cool light, still / moving. No two shots of the same moment, and no look-alike shots back to back.
 - **Arc:** details first, then people, then energy.
 - **Cutting:** cut on the beat and on action. Use match cuts on motion and shape.
 - **Natural sound:** one or two moments, with the music ducked underneath.
-- **Transitions:** mostly hard cuts. Use a dip or dissolve only at section changes.
-- **Slow motion:** only on 60/120 fps clips, at emotional beats. Never slow a 30 fps clip by more than 15%.
+- **Transitions:** mostly hard cuts on the beat. Use a whip, zoom or blur a few times at energy changes (about one every 15–20 s), and a dip or dissolve only at section changes.
+- **Slow motion:** at emotional and action beats: laughs, hugs, cheers, a bowling ball's release and the strike reaction. Use speed ramps (`ramp_in`, `ramp_dip`) for energy. Prefer 60/120 fps clips; 24/30 fps clips may go down to 0.5x with optical flow. Check those frames for warping around fast hands, and use `"interp": "nearest"` or another clip if you see any.
 - **Flattering:** everyone looks their best; no mid-chew, no eyes closed, no unflattering angles.
 
 **Managers' Meeting:** purposeful and warm, with light, modern music (about 95–110 bpm) and the `neutral` look.
@@ -163,9 +167,9 @@ Everything runs on the PC that has the original files. **Originals are never mod
 | 1:12–1:24 | Emotional beat | Slow-motion hug or laugh, then the group shot. |
 | 1:24–1:30 | End card | CAPREIT logo, event name and date. |
 
-**Pacing:** measure it from `refs\_style\reference_style.md`. Typical values for this genre:
-- an average shot of about 1.6–2.2 s in calm sections;
-- about 0.9–1.3 s at the peak.
+**Pacing:** measure it from `refs\_style\reference_style.md`. Typical values for an energetic corporate recap:
+- an average shot of about 1.3–1.8 s in calm sections;
+- about 0.6–1.0 s at the peak (on the beat or every second beat).
 
 **Music:** royalty-free with a credit line.
 - **Already bundled** in `gala\assets\music\` (Kevin MacLeod, incompetech.com, CC BY 4.0): Cool Vibes, Backed Vibes Clean, Lobby Time and Life of Riley suit the meeting; George Street Shuffle, Smooth Lovin and Bossa Antigua suit the celebration.
@@ -190,10 +194,14 @@ See `examples\managers_meeting.example.edl.json`. Write paths with forward slash
 | `music` | Path to the track. |
 | `music_start_s` | Where in the track the edit starts. |
 | `music_fade_s` | Fade-out length at the end (default 3). |
-| `logo` | Path to the logo PNG, for the end card. |
+| `logo` | Path to the logo PNG, for the opening title and the end card. |
 | `brand_color` | End-card colour as RGB (default `[7, 26, 82]`, navy). |
 | `title` | Opening title. See the next table. |
-| `endcard` | `{"text", "sub", "dur"}`. Text appears under the logo. |
+| `endcard` | `{"text", "sub", "dur", "style", "logo_style", "logo_size", "transition_in", "trans"}`. Text appears under the logo. `style`: `card` (navy, default) or `blur` (the last shot's final frame blurs and darkens behind the logo; joins with a cut). `logo_style`: `original` (default) or `white`. |
+| `stabilize` | Default for every clip: `auto` (default: only clips that shake), `smooth`, `lock` (tripod-still when the crop allows) or `false`. |
+| `stab_crop` | Most the stabiliser may crop, as a zoom factor (default `1.15` = 15%). |
+| `punch` | 0–1 (default 0). Clarity, vibrance and colour contrast on top of the look. About 0.3–0.5 is lively but still natural. |
+| `pulse_amount` | Size of the beat push for shots with `pulse: true` (default 0.02 = 2%). |
 
 **Title fields**
 
@@ -204,6 +212,9 @@ See `examples\managers_meeting.example.edl.json`. Write paths with forward slash
 | `shot` | Index of the shot it sits on. |
 | `at` | When it appears, in seconds into that shot. |
 | `hold` | How long it stays. |
+| `logo` | Default `true` when a `logo` is set: a small logo above the title. |
+| `logo_style` | `white` (default: one colour, sits quietly on footage) or `original`. |
+| `logo_size` | Scale of the opening logo (default 1.0). |
 
 **Per shot**
 
@@ -212,19 +223,24 @@ See `examples\managers_meeting.example.edl.json`. Write paths with forward slash
 | `src` | Clip or photo, relative to `source_dir`. |
 | `in` | Source in-point in seconds (clips). |
 | `dur` | Length on the timeline, before beat snapping. |
-| `speed` | `0.5` = half speed. Needs a 60 fps or faster clip to stay smooth. |
+| `speed` | A number (`0.5` = half speed), a ramp preset (`ramp_in`: normal then slow; `ramp_out`: slow then normal; `ramp_dip`: normal, slow at the key moment, normal), or keypoints `[[0, 1.0], [0.4, 0.35], [1, 1.0]]` (position in the shot 0–1, speed). |
+| `slow` | The slow speed the presets use (default 0.3 for 120 fps, 0.4 for 60 fps, 0.5 for 24/30 fps clips). |
+| `interp` | `flow` (default: in-between frames from optical flow) or `nearest` (repeat the nearest real frame). |
 | `move` / `move_v` | `push`, `pull`, `hold`, `pan_left`, `pan_right` or `none`. The `_v` version applies to the 9:16 version. |
 | `zoom` | Move amount (default 0.06 for clips, 0.09 for photos). |
 | `focus` / `focus_v` | `[x, y]` from 0 to 1: where the crop centres. Default: the detected faces. |
 | `fit` / `fit_v` | `auto`, `fill` or `blurfill`. Auto uses `blurfill` for vertical clips in 16:9. |
-| `transition_in` | `cut` (default), `dissolve`, `dip`, `flash` or `whip`. |
-| `trans` | Transition length in seconds (default 0.5). |
+| `transition_in` | `cut` (default), `dissolve`, `dip`, `flash`, `whip`, `zoom` or `blur`. |
+| `trans` | Transition length in seconds (defaults: whip 0.3, flash 0.3, zoom 0.4, dissolve and blur 0.5, dip 0.6). |
+| `pulse` | `true` (or an amount such as `0.03`): a quick small push on each music beat. For a few peak-energy shots. |
+| `punch` | Per-shot override of the top-level `punch`. |
 | `nat` | `true` plays this clip's own sound, with the music ducked. Ignored on slowed shots. |
 | `nat_window` | `[a, b]` in source seconds: the exact soundbite range. |
 | `nat_gain_db` | Natural-sound gain adjustment. |
 | `end_track_s` | Pins this shot's end to that moment in the music track, for a big hit. |
 | `nosnap` | `true` keeps `dur` exact, with no beat snapping. |
-| `stabilize` | Stabilise a handheld clip. |
+| `stabilize` | Overrides the top-level default: `auto`, `smooth`, `lock`, `false`. |
+| `stab_crop` | Per-shot crop limit (see top level). |
 | `denoise` | Clean up a dark, noisy clip. |
 | `exposure` | EV adjustment, on top of the automatic match. |
 | `temp` | Warmer (+) or cooler (−), about ±1. |
@@ -243,7 +259,8 @@ See `examples\managers_meeting.example.edl.json`. Write paths with forward slash
 | Message | Fix |
 |---|---|
 | `ffmpeg not found` | Close and reopen PowerShell after `winget install Gyan.FFmpeg`. |
-| `stabilisation unavailable` | Your ffmpeg build lacks vidstab. Install the full build; the edit still renders without it. |
+| QA note `very shaky (used the full crop)` | The clip shakes more than a 15% crop can absorb. Pick its steadiest second (`steadiest_sec` in `shotlog.csv`), shorten it, or allow `"stab_crop": 1.2` on that shot. |
+| Warping around hands or arms in slow motion | The clip moves too fast for its frame rate. Use a 60/120 fps clip, a milder `speed` (0.6–0.7) or `"interp": "nearest"`. |
 | `HEIC photos found` | Run `py -3.12 -m pip install pillow-heif`. |
 | `clip too short … will hold its last frame` | Choose an earlier `in`, a shorter `dur`, or a different clip. |
 | QA says `frozen stretch` | A source clip froze or ended. Check that shot. |
