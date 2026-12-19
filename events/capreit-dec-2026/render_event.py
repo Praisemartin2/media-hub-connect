@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 from common import need, run, probe, open_photo, VIDEO_EXT, FONTS, HERE
 
 FPS = 30
-VERSION = 2                                   # bump when the per-shot look changes, so cached shots re-render
+VERSION = 3                                   # bump when the per-shot look changes, so cached shots re-render
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 SR = 48000
 TRANSITIONS = {'dissolve': 'fade', 'dip': 'fadeblack', 'flash': 'fadewhite', 'whip': 'smoothleft'}
@@ -248,6 +248,12 @@ def title_layer(W, H, text, sub):
     return np.asarray(im).astype(np.float32) / 255, band, box
 
 
+def logo_stamp(E):
+    """Changes when the logo file is replaced, so the end card re-renders with the new one."""
+    p = Path(E.get('logo') or '')
+    return p.stat().st_mtime if E.get('logo') and p.exists() else None
+
+
 def endcard_frames(E, W, H, n):
     """Brand end card: deep navy, soft light, the logo, then the event line. Yields 16-bit RGB frames."""
     col = np.array(E.get('brand_color', [7, 26, 82]), np.float32) / 255
@@ -258,7 +264,7 @@ def endcard_frames(E, W, H, n):
     logo = None
     if E.get('logo') and Path(E['logo']).exists():
         lg = Image.open(E['logo']).convert('RGBA'); lg = lg.crop(lg.getbbox())
-        lg.thumbnail((int(W * (0.42 if W > H else 0.7)), int(H * 0.3)), Image.LANCZOS); logo = lg
+        lg.thumbnail((int(W * (0.30 if W > H else 0.58)), int(H * (0.26 if W > H else 0.2))), Image.LANCZOS); logo = lg
     ec = E.get('endcard', {})
     txt = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(txt)
     ty = int(H * 0.5 + (logo.size[1] / 2 if logo else 0) + 70 * k)
@@ -403,7 +409,7 @@ def render_shot(E, i, shot, slot, head, tail, fmt, W, H, work, draft):
 
 
 def render_endcard(E, n, W, H, work, fmt):
-    out = work / f'{fmt}_endcard_{hashlib.sha1(json.dumps([E.get("endcard"), E.get("logo"), n, W, H]).encode()).hexdigest()[:12]}.mp4'
+    out = work / f'{fmt}_endcard_{hashlib.sha1(json.dumps([VERSION, E.get("endcard"), E.get("logo"), logo_stamp(E), E.get("brand_color"), n, W, H]).encode()).hexdigest()[:12]}.mp4'
     if out.exists():
         return out
     enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
