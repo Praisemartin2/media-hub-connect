@@ -1,0 +1,26 @@
+{
+ "_note": "Shape of a 1:30 edit list. File names are placeholders: replace them with real ones from _analysis/shotlog.csv. A full 1:30 edit usually has 35-55 shots.",
+ "out": "CAPREIT_Managers_Meeting_Highlight",
+ "source_dir": "C:/Users/YOU/Desktop/CAPREIT/MANAGERS MEETING 12.18.26",
+ "duration": 90,
+ "look": "neutral",
+ "music": "C:/Users/YOU/Desktop/CAPREIT/music/Track_Name.mp3",
+ "music_start_s": 0.0,
+ "music_fade_s": 3.0,
+ "logo": "C:/Users/YOU/Desktop/CAPREIT/capreit_logo.png",
+ "title": {"text": "Managers' Meeting", "sub": "December 18, 2026", "shot": 1, "at": 0.4, "hold": 3.0},
+ "endcard": {"text": "Managers' Meeting 2026", "sub": "Thank you, team"},
+ "shots": [
+  {"src": "IMG_0101.MOV", "in": 3.2, "dur": 2.4, "move": "push", "zoom": 0.05, "_section": "open: venue and decor"},
+  {"src": "IMG_0104.JPG", "dur": 3.0, "move": "push", "focus": [0.45, 0.4], "focus_v": [0.5, 0.42]},
+  {"src": "IMG_0107.MOV", "in": 0.8, "dur": 1.8, "move": "pan_right"},
+  {"src": "IMG_0112.MOV", "in": 5.0, "dur": 2.0, "transition_in": "dissolve", "trans": 0.6, "_section": "arrivals"},
+  {"src": "IMG_0115.MOV", "in": 2.1, "dur": 1.6, "stabilize": true},
+  {"src": "IMG_0120.MOV", "in": 12.4, "dur": 4.5, "nat": true, "nat_window": [12.6, 16.7], "move": "hold", "_section": "the work: one soundbite"},
+  {"src": "IMG_0122.MOV", "in": 0.5, "dur": 1.8, "move": "push"},
+  {"src": "IMG_0131.MOV", "in": 8.0, "dur": 1.4, "_section": "energy: laughter, applause, cut on the beat"},
+  {"src": "IMG_0133.MOV", "in": 3.3, "dur": 1.2, "transition_in": "whip", "trans": 0.35},
+  {"src": "IMG_0140.MOV", "in": 1.0, "dur": 3.2, "speed": 0.5, "_section": "closing: slow motion on a 60 fps clip"},
+  {"src": "IMG_0142.JPG", "dur": 3.4, "move": "pull", "end_track_s": 84.0, "_section": "group photo, lands on a musical hit"}
+ ]
+}

@@ -419,7 +419,9 @@ def render_endcard(E, n, W, H, work, fmt):
 def shot_audio(E, shot, slot, path):
     """Exact-length PCM for one slot: natural sound inside its window, silence elsewhere."""
     n = int(round(slot * SR)); src = Path(E['source_dir']) / shot['src']
-    if shot.get('nat') and src.suffix.lower() in VIDEO_EXT and probe(src)['audio']:
+    if shot.get('nat') and abs(float(shot.get('speed', 1.0)) - 1) > 0.01:
+        print(f'  note: natural sound ignored on {shot["src"]}: it is slowed down, so speech would not match the picture')
+    elif shot.get('nat') and src.suffix.lower() in VIDEO_EXT and probe(src)['audio']:
         t_in = float(shot.get('in', 0)); a, b = shot.get('nat_window', [t_in, t_in + slot])
         a, b = max(a, t_in), min(b, t_in + slot); s0 = a - t_in
         g = float(shot.get('nat_gain_db', 0))
@@ -592,6 +594,9 @@ def main():
     for k, (s, st, d) in enumerate(zip(shots, starts, durs)):
         print(f'  {k:02d} {st:6.2f}-{st + d:6.2f}  {s["src"]}  in {s.get("in", 0)}  {s.get("transition_in", "cut")}')
     trans = [('cut', 0)] + [((s.get('transition_in') or 'cut'), float(s.get('trans', 0.5))) for s in shots[1:]] + [(E.get('endcard', {}).get('transition_in', 'dip'), 0.8)]
+    bad = [f'shot {k}: "{t}"' for k, (t, _) in enumerate(trans) if t != 'cut' and t not in TRANSITIONS]
+    if bad:
+        sys.exit('Unknown transition_in (' + ', '.join(bad) + '). Use cut, ' + ', '.join(TRANSITIONS) + '.')
     trans = [(t if t in TRANSITIONS or t == 'cut' else 'cut', d) for t, d in trans]
     # natural sound, once for both formats
     wavs, windows = [], []
